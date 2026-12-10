@@ -6,13 +6,17 @@ import asyncio
 import logging
 import time
 from collections import deque
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
-from app.api.client import RubikaAPI, RubikaError
+from app.api.errors import RubikaError
 from app.api.models import InlineMessage, Message, Update
 from app.config import Config
 from app.handlers import commands, moderation, panel, welcome
-from app.storage.db import Database, Group
+
+if TYPE_CHECKING:
+    # Only for annotations: the Worker has neither httpx nor aiosqlite.
+    from app.api.client import RubikaAPI
+    from app.storage.db import Database, Group
 
 log = logging.getLogger(__name__)
 
@@ -42,7 +46,7 @@ class Bot:
             elif update.type == "EventData" and update.event_type == "BotJoined":
                 await self.send(
                     update.chat_id,
-                    "🤖 ربات مدیریت گروه فعال شد.\nبرای دیدن تنظیمات /panel را بفرستید.",
+                    "\U0001f916 \u0631\u0628\u0627\u062a \u0645\u062f\u06cc\u0631\u06cc\u062a \u06af\u0631\u0648\u0647 \u0641\u0639\u0627\u0644 \u0634\u062f.\n\u0628\u0631\u0627\u06cc \u062f\u06cc\u062f\u0646 \u062a\u0646\u0638\u06cc\u0645\u0627\u062a /panel \u0631\u0627 \u0628\u0641\u0631\u0633\u062a\u06cc\u062f.",
                 )
         except Exception:  # noqa: BLE001 - a bad update must never stop the bot
             log.exception("update handler failed", extra={"chat_id": update.chat_id})
@@ -59,7 +63,7 @@ class Bot:
         is_group = await self.is_group(chat_id, msg.sender_id)
         if not is_group:
             if msg.text.strip().startswith("/"):
-                await self.send(chat_id, "این ربات برای مدیریت گروه است. آن را به گروه اضافه کنید.")
+                await self.send(chat_id, "\u0627\u06cc\u0646 \u0631\u0628\u0627\u062a \u0628\u0631\u0627\u06cc \u0645\u062f\u06cc\u0631\u06cc\u062a \u06af\u0631\u0648\u0647 \u0627\u0633\u062a. \u0622\u0646 \u0631\u0627 \u0628\u0647 \u06af\u0631\u0648\u0647 \u0627\u0636\u0627\u0641\u0647 \u06a9\u0646\u06cc\u062f.")
             return
 
         self._remember(chat_id, msg)
@@ -129,7 +133,7 @@ class Bot:
             await self.grant_admin(chat_id, msg.sender_id)
             log.info("bootstrap admin", extra={"chat_id": chat_id, "user_id": msg.sender_id})
             return True
-        await self.reply(chat_id, msg, "⛔ فقط مدیران گروه می‌توانند از این دستور استفاده کنند.")
+        await self.reply(chat_id, msg, "\u26d4 \u0641\u0642\u0637 \u0645\u062f\u06cc\u0631\u0627\u0646 \u06af\u0631\u0648\u0647 \u0645\u06cc\u200c\u062a\u0648\u0627\u0646\u0646\u062f \u0627\u0632 \u0627\u06cc\u0646 \u062f\u0633\u062a\u0648\u0631 \u0627\u0633\u062a\u0641\u0627\u062f\u0647 \u06a9\u0646\u0646\u062f.")
         return False
 
     def _spawn(self, coro: Any) -> None:
@@ -229,10 +233,10 @@ class Bot:
         except RubikaError as exc:
             log.warning("mute (temp ban) failed", extra={"chat_id": chat_id}, exc_info=exc)
             return False
-        note = f"🔇 کاربر {user_id} به مدت {minutes} دقیقه سکوت شد."
+        note = f"\U0001f507 \u06a9\u0627\u0631\u0628\u0631 {user_id} \u0628\u0647 \u0645\u062f\u062a {minutes} \u062f\u0642\u06cc\u0642\u0647 \u0633\u06a9\u0648\u062a \u0634\u062f."
         if reason:
-            note += f"\nدلیل: {reason}"
-        note += "\n(روبیکا متد سکوت ندارد؛ کاربر موقتاً از گروه خارج و سپس برگردانده می‌شود.)"
+            note += f"\n\u062f\u0644\u06cc\u0644: {reason}"
+        note += "\n(\u0631\u0648\u0628\u06cc\u06a9\u0627 \u0645\u062a\u062f \u0633\u06a9\u0648\u062a \u0646\u062f\u0627\u0631\u062f\u061b \u06a9\u0627\u0631\u0628\u0631 \u0645\u0648\u0642\u062a\u0627\u064b \u0627\u0632 \u06af\u0631\u0648\u0647 \u062e\u0627\u0631\u062c \u0648 \u0633\u067e\u0633 \u0628\u0631\u06af\u0631\u062f\u0627\u0646\u062f\u0647 \u0645\u06cc\u200c\u0634\u0648\u062f.)"
         await self.send(chat_id, note)
         return True
 
@@ -245,12 +249,12 @@ class Bot:
                 await self.ban(chat_id, user_id)
                 await self.send(
                     chat_id,
-                    f"⛔ کاربر {user_id} به دلیل {group.warn_limit} اخطار مسدود شد.",
+                    f"\u26d4 \u06a9\u0627\u0631\u0628\u0631 {user_id} \u0628\u0647 \u062f\u0644\u06cc\u0644 {group.warn_limit} \u0627\u062e\u0637\u0627\u0631 \u0645\u0633\u062f\u0648\u062f \u0634\u062f.",
                 )
             else:
-                await self.mute(chat_id, user_id, group.mute_minutes, reason="رسیدن به حد اخطار")
+                await self.mute(chat_id, user_id, group.mute_minutes, reason="\u0631\u0633\u06cc\u062f\u0646 \u0628\u0647 \u062d\u062f \u0627\u062e\u0637\u0627\u0631")
             return count
         await self.send(
-            chat_id, f"⚠️ اخطار {count}/{group.warn_limit}\n{reason}\nکاربر: {user_id}"
+            chat_id, f"\u26a0\ufe0f \u0627\u062e\u0637\u0627\u0631 {count}/{group.warn_limit}\n{reason}\n\u06a9\u0627\u0631\u0628\u0631: {user_id}"
         )
         return count
