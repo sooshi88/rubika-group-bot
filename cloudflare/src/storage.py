@@ -10,8 +10,9 @@ module imports aiosqlite, which the Worker does not have.
 from __future__ import annotations
 
 import time
+from collections.abc import Sequence
 from dataclasses import dataclass
-from typing import Any, Protocol, Sequence
+from typing import Any, Protocol
 
 STATEMENTS: tuple[str, ...] = (
     """CREATE TABLE IF NOT EXISTS groups (
