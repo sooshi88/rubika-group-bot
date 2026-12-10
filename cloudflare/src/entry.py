@@ -63,12 +63,16 @@ class Default(WorkerEntrypoint):
         url = str(getattr(request, "url", ""))
         path = urlsplit(url).path.rstrip("/") or "/"
         if path == "/health":
-            self.ctx.waitUntil(
-                worker.register_only(
-                    self._store(), self._api(), url, override=_var(self.env, "WEBHOOK_URL")
-                )
+            # Await the registration: /health is the one place a human looks,
+            # so the answer must say if Rubika really accepted the webhook.
+            report = await worker.register_and_report(
+                self._store(),
+                self._api(),
+                url,
+                token_set=bool(_var(self.env, "BOT_TOKEN")),
+                override=_var(self.env, "WEBHOOK_URL"),
             )
-            return Response.json({"status": "ok", "service": "rubika-group-bot"})
+            return Response.json({"status": "ok", "service": "rubika-group-bot", **report})
         if path in ("/webhook", "/webhook/inline"):
             return await self._webhook(request, url, path)
         return Response(_INDEX_TEXT)
