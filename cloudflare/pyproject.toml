@@ -1,0 +1,11 @@
+[project]
+name = "rubika-bot-worker"
+version = "1.0.0"
+description = "Rubika group-management bot as a single Cloudflare Python Worker"
+requires-python = ">=3.12"
+# No third-party packages: outbound calls use the platform fetch, storage uses D1.
+dependencies = []
+
+[dependency-groups]
+# Only needed for local development through pywrangler (uv + Node).
+dev = ["workers-py"]

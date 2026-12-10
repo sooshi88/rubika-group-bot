@@ -1,0 +1,36 @@
+"$schema" = "./node_modules/wrangler/config-schema.json"
+name = "rubika-group-bot"
+main = "src/entry.py"
+compatibility_date = "2026-12-10"
+# python_workers: required for Python.
+# disable_python_external_sdk: use the SDK built into the runtime, so the
+# Worker needs no vendored packages and deploys with plain `wrangler deploy`.
+compatibility_flags = ["python_workers", "disable_python_external_sdk"]
+
+# The Worker answers these paths by itself:
+#   POST /webhook        Rubika ReceiveUpdate
+#   POST /webhook/inline Rubika ReceiveInlineMessage
+#   GET  /health         smoke test
+#   GET  /               human check
+#
+# On a *.workers.dev address no route is needed. On your own domain, add:
+# [[routes]]
+# pattern = "bot.example.com/webhook*"
+# zone_name = "example.com"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "rubika-bot"
+# Paste the id that `wrangler d1 create rubika-bot` prints.
+database_id = "REPLACE_WITH_YOUR_DATABASE_ID"
+
+# Clears expired mutes (the official API has no mute, so mute = temporary ban).
+[triggers]
+crons = ["* * * * *"]
+
+[build]
+# Copy the shared bot code into the Worker bundle before every deploy.
+command = "node -e \"const fs=require('fs');fs.rmSync('src/app',{recursive:true,force:true});fs.cpSync('../app','src/app',{recursive:true,filter:(s)=>!s.includes('__pycache__')})\""
+
+[observability]
+enabled = true
