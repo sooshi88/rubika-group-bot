@@ -9,19 +9,13 @@ from typing import Any
 
 import httpx
 
+from app.api.errors import RubikaError
+
+__all__ = ["RubikaAPI", "RubikaError"]
+
 log = logging.getLogger(__name__)
 
 RETRY_STATUS = {429, 500, 502, 503, 504}
-
-
-class RubikaError(Exception):
-    """An API call failed. `method` and `status` help with logging."""
-
-    def __init__(self, method: str, message: str, status: str | None = None) -> None:
-        super().__init__(f"{method}: {message}")
-        self.method = method
-        self.message = message
-        self.status = status
 
 
 class RubikaAPI:
