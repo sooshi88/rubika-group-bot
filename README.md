@@ -107,9 +107,9 @@ Render یک سرویس ابری است که خودش HTTPS می‌دهد و سر
 
 Cloudflare Workers پلن رایگان می‌خواهد و کارت نمی‌خواهد. سرویس **هرگز نمی‌خوابد** و سرور لازم نیست. نسخه Worker این ربات در پوشه `cloudflare/` است و از همان کاد مدیریت گروه استفاده می‌کند.
 
-[این عبارتنمال از داشبورد هما به استفاده می‌کند:
+[این عبارتنمال از داشبورد هما به ارستفاده می‌کند:
 
-۱. در [dash.cloudflare.com](https://dash.cloudflare.com) حساب ر�ایگان بسازید (کارت نمی‌خواهد).
+۱. در [dash.cloudflare.com](https://dash.cloudflare.com) حساب رایگان بسازید (ڪگارت نمی‌خواهد).
 ۲. Node را نصب کنید و بعد: `npm i -g wrangler`
 ۳. `wrangler login` (مرورگر باز می‌شود).
 ۴. در پوشه `cloudflare` دستور `wrangler d1 create rubika-bot` را بزنید. مقدار `database_id` که چاپ می‌شود را در `wrangler.toml` جای `REPLACE_WITH_YOUR_DATABASE_ID` بگذارید.
