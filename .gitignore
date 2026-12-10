@@ -8,3 +8,8 @@ __pycache__/
 .venv/
 .pytest_cache/
 .ruff_cache/
+
+# Cloudflare Worker build output
+cloudflare/src/app/
+cloudflare/.wrangler/
+node_modules/
