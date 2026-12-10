@@ -76,4 +76,43 @@ BOT_TOKEN=توکن python -m app
 ۵. `cp .env.example .env` و بعد `BOT_TOKEN` و `DOMAIN` را در آن بنویسید.
 ۶. `docker compose up -d`
 
-Cadd
+Caddy خودش گواهی HTTPS می‌گیرد. روبیکا فقط به آدرس `https` وصل می‌شود، پس دامنه لازم است.
+
+## نصب روی Render (بدون سرور)
+
+Render یک سرویس ابری است که خودش HTTPS می‌دهد و سرور لازم نیست.
+
+۱. در [render.com](https://render.com) حساب بسازید و به GitHub وصل شوید.
+۲. این پروژه را در یک ریپازیتوری GitHub بگذارید.
+۳. در Render: **New → Blueprint** و ریپازیتوری را انتخاب کنید. فایل `render.yaml` خودکار خوانده می‌شود.
+۴. مقدار `BOT_TOKEN` را بگذارید (توکن ربات).
+۵. بعد از اولین دیپلوی، آدرس عمومی مثل `https://rubika-group-manager.onrender.com` می‌گیرید. همان را در متغیر `WEBHOOK_URL` بگذارید و ذخیره کنید.
+۶. ربات را ری‌استارت کنید (Manual Deploy). ربات خودش وبهوک `ReceiveUpdate` و `ReceiveInlineMessage` را ثبت می‌کند.
+
+نکته پلن رایگان: سرویس رایگان بعد از ۱۵ دقیقه بی‌کاری می‌خوابد. پیام اول بعد از خواب با تأخیر جواب می‌گیرد (کمتر از یک دقیقه). برای همیشه بیدار بودن، پلن پولی لازم است.
+
+### نگه داشتن داده‌ها (مهم)
+
+دیسک رایگان Render دائمی نیست. با هر دیپلوی، تنظیمات گروه‌ها، مدیران و اخطارها پاک می‌شوند.
+
+برای نگه داشتن داده‌ها:
+
+۱. در پنل سرویس، بخش **Disks → Add Disk**.
+۲. مسیر نصب (Mount Path) را `/data` بگذارید.
+۳. در Environment، متغیر `DB_PATH` را `/data/bot.db` بگذارید (در `render.yaml` از قبل هست).
+
+اگر دیسک وصل نباشد، ربات در لاگ یک هشدار واضح می‌دهد و با SQLite موقت کار می‌کند. ربات از کار نمی‌افتد.
+
+## نصب روی Cloudflare (رایگان و همیشگی)
+
+Cloudflare Workers پلن رایگان می‌خواهد و کارت نمی‌خواهد. سرویس **هرگز نمی‌خوابد** و سرور لازم نیست. نسخه Worker این ربات در پوشه `cloudflare/` است و از همان کاد مدیریت گروه استفاده می‌کند.
+
+[این عبارتنمال از داشبورد هما به استفاده می‌کند:
+
+۱. در [dash.cloudflare.com](https://dash.cloudflare.com) حساب ر�ایگان بسازید (کارت نمی‌خواهد).
+۲. Node را نصب کنید و بعد: `npm i -g wrangler`
+۳. `wrangler login` (مرورگر باز می‌شود).
+۴. در پوشه `cloudflare` دستور `wrangler d1 create rubika-bot` را بزنید. مقدار `database_id` که چاپ می‌شود را در `wrangler.toml` جای `REPLACE_WITH_YOUR_DATABASE_ID` بگذارید.
+۵. در همان پوشه: `wrangler secret put BOT_TOKEN` و توکن ربات را بچسبانید.
+۶. `wrangler deploy`
+۷. یک بار `https://<name>.<subdomain>.workers.dev/health` را باز کنید. همین درخواست باعث می‌شود این فعالیته است در ربات
