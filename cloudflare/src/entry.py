@@ -1,13 +1,14 @@
 """Cloudflare Worker entry point.
 
 Routes:
-    POST /webhook         Rubika ReceiveUpdate      -> 200 at once, work after
+    POST /webhook         Rubika ReceiveUpdate
     POST /webhook/inline  Rubika ReceiveInlineMessage
     GET  /health          small JSON, also registers the webhook
-    GET  /                short text for a human
+    GET  /                 short text for a human
 
-Secrets and bindings come from `self.env`: BOT_TOKEN (secret), DB (D1),
-optional WEBHOOK_URL and OWNER_ID vars.
+The work is awaited before the reply goes out: `ctx.waitUntil` with a Python
+coroutine does nothing in the Workers runtime, so background work silently
+never ran and the bot never answered.
 """
 
 from __future__ import annotations
@@ -57,11 +58,12 @@ class Default(WorkerEntrypoint):
         url = str(getattr(request, "url", ""))
         path = urlsplit(url).path.rstrip("/") or "/"
         if path == "/health":
-            self.ctx.waitUntil(
-                worker.register_only(
+            try:
+                await worker.register_only(
                     self._store(), self._api(), url, override=_var(self.env, "WEBHOOK_URL")
                 )
-            )
+            except Exception:  # noqa: BLE001 - health must always answer
+                log.exception("webhook registration failed")
             return Response.json({"status": "ok", "service": "rubika-group-bot"})
         if path in ("/webhook", "/webhook/inline"):
             return await self._webhook(request, url, path)
@@ -77,23 +79,23 @@ class Default(WorkerEntrypoint):
         api = self._api()
         override = _var(self.env, "WEBHOOK_URL")
         owners = _var(self.env, "OWNER_ID")
-        if path == "/webhook/inline":
-            self.ctx.waitUntil(
-                worker.handle_inline(
+        try:
+            if path == "/webhook/inline":
+                await worker.handle_inline(
                     store, api, token, body, url, override=override, owner_ids=owners
                 )
-            )
-        else:
-            self.ctx.waitUntil(
-                worker.handle_webhook(
+            else:
+                await worker.handle_webhook(
                     store, api, token, body, url, override=override, owner_ids=owners
                 )
-            )
+        except Exception:  # noqa: BLE001 - Rubika must always get its 200
+            log.exception("webhook work failed")
         return Response.json({"status": "OK"})
 
     async def scheduled(self, controller: object, env: object, ctx: object) -> None:
-        ctx.waitUntil(  # type: ignore[attr-defined]
-            worker.sweep_mutes(
+        try:
+            await worker.sweep_mutes(
                 self._store(), self._api(), override=_var(self.env, "WEBHOOK_URL")
             )
-        )
+        except Exception:  # noqa: BLE001 - a failed sweep must not crash the cron
+            log.exception("mute sweep failed")
