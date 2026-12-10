@@ -29,8 +29,8 @@ database_id = "REPLACE_WITH_YOUR_DATABASE_ID"
 crons = ["* * * * *"]
 
 [build]
-# Copy the shared bot code into the Worker bundle before every deploy.
-command = "node -e \"const fs=require('fs');fs.rmSync('src/app',{recursive:true,force:true});fs.cpSync('../app','src/app',{recursive:true,filter:(s)=>!s.includes('__pycache__')})\""
+# Copy the shared bot code into the Worker bundle when it changed.
+command = "node build.mjs"
 
 [observability]
 enabled = true
