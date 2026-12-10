@@ -1,0 +1,100 @@
+"""Cloudflare Worker entry point.
+
+Routes:
+    POST /webhook         Rubika ReceiveUpdate      -> 200 at once, work after
+    POST /webhook/inline  Rubika ReceiveInlineMessage
+    GET  /health          small JSON, also registers the webhook
+    GET  /                short text for a human
+
+Secrets and bindings come from `self.env`: BOT_TOKEN (secret), DB (D1),
+optional WEBHOOK_URL and OWNER_ID vars.
+"""
+
+from __future__ import annotations
+
+import json
+import logging
+from urllib.parse import urlsplit
+
+from workers import Response, WorkerEntrypoint, fetch
+
+import rubika_api
+import storage
+import worker
+
+log = logging.getLogger(__name__)
+
+_INDEX_TEXT = "\u0631\u0628\u0627\u062a \u0645\u062f\u06cc\u0631\u06cc\u062a \u06af\u0631\u0648\u0647 \u0631\u0648\u0628\u06cc\u06a9\u0627 \u0632\u0646\u062f\u0647 \u0627\u0633\u062a. \u0648\u0636\u0639\u06cc\u062a: /health"
+_STORE: storage.D1Store | None = None
+
+
+async def _transport(url: str, body: dict) -> tuple[int, str]:
+    response = await fetch(
+        url,
+        method="POST",
+        headers={"content-type": "application/json"},
+        body=json.dumps(body),
+    )
+    return int(response.status), await response.text()
+
+
+def _var(env: object, name: str) -> str:
+    value = getattr(env, name, None)
+    return value if isinstance(value, str) else ""
+
+
+class Default(WorkerEntrypoint):
+    def _store(self) -> storage.D1Store:
+        # One store per Worker instance, so the schema is created only once.
+        global _STORE
+        if _STORE is None:
+            _STORE = storage.D1Store(self.env.DB)
+        return _STORE
+
+    def _api(self) -> rubika_api.WorkerRubikaAPI:
+        return rubika_api.WorkerRubikaAPI(_var(self.env, "BOT_TOKEN"), transport=_transport)
+
+    async def fetch(self, request: object) -> Response:
+        url = str(getattr(request, "url", ""))
+        path = urlsplit(url).path.rstrip("/") or "/"
+        if path == "/health":
+            self.ctx.waitUntil(
+                worker.register_only(
+                    self._store(), self._api(), url, override=_var(self.env, "WEBHOOK_URL")
+                )
+            )
+            return Response.json({"status": "ok", "service": "rubika-group-bot"})
+        if path in ("/webhook", "/webhook/inline"):
+            return await self._webhook(request, url, path)
+        return Response(_INDEX_TEXT)
+
+    async def _webhook(self, request: object, url: str, path: str) -> Response:
+        try:
+            body = await request.json()  # type: ignore[attr-defined]
+        except Exception:  # noqa: BLE001 - a bad body must still get a 200
+            body = None
+        token = _var(self.env, "BOT_TOKEN")
+        store = self._store()
+        api = self._api()
+        override = _var(self.env, "WEBHOOK_URL")
+        owners = _var(self.env, "OWNER_ID")
+        if path == "/webhook/inline":
+            self.ctx.waitUntil(
+                worker.handle_inline(
+                    store, api, token, body, url, override=override, owner_ids=owners
+                )
+            )
+        else:
+            self.ctx.waitUntil(
+                worker.handle_webhook(
+                    store, api, token, body, url, override=override, owner_ids=owners
+                )
+            )
+        return Response.json({"status": "OK"})
+
+    async def scheduled(self, controller: object, env: object, ctx: object) -> None:
+        ctx.waitUntil(  # type: ignore[attr-defined]
+            worker.sweep_mutes(
+                self._store(), self._api(), override=_var(self.env, "WEBHOOK_URL")
+            )
+        )
