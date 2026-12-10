@@ -85,8 +85,9 @@ async def ensure_webhook(store: D1Store, api: Any, origin: str | None) -> str | 
     try:
         await api.update_endpoint(target, "ReceiveUpdate")
         await api.update_endpoint(f"{origin}/webhook/inline", "ReceiveInlineMessage")
-    except RubikaError:
-        log.warning("webhook registration failed")
+    except RubikaError as exc:
+        # The Rubika message (bad token, unknown method) is the useful part.
+        log.warning("webhook registration failed: %s", exc)
         return None
     await store.meta_set(WEBHOOK_META_KEY, target)
     _REGISTERED.add(target)
@@ -116,7 +117,9 @@ async def handle_webhook(
     await ensure_webhook(store, api, origin)
     update = parse_update(body)
     if update is None:
+        log.warning("unusable update body")
         return
+    log.info("update type=%s chat=%s", update.type, update.chat_id)
     bot = WorkerBot(api, store, build_config(token, origin, owner_ids))
     sender = update.message.sender_id if update.message else ""
     if sender:
@@ -157,6 +160,24 @@ async def register_only(
     """Register the webhook when someone opens /health, before Rubika calls us."""
     await _store_ready(store)
     await ensure_webhook(store, api, request_origin(url, override))
+
+
+async def register_and_report(
+    store: D1Store,
+    api: Any,
+    url: str,
+    *,
+    token_set: bool,
+    override: str | None = None,
+) -> dict[str, Any]:
+    """Same as `register_only`, but returns what happened for `/health`.
+
+    No secret is returned: only whether BOT_TOKEN exists and which URL is set.
+    """
+    await _store_ready(store)
+    origin = request_origin(url, override)
+    target = await ensure_webhook(store, api, origin)
+    return {"token_set": token_set, "webhook": target, "registered": bool(target)}
 
 
 async def sweep_mutes(store: D1Store, api: Any, *, override: str | None = None) -> int:
