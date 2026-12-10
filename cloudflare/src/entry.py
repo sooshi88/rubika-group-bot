@@ -7,9 +7,8 @@ Routes:
     GET  /                 short text for a human
 
 `ctx.waitUntil` does nothing with a Python coroutine in this runtime, so the
-work is awaited before the reply goes out. Until the bot is proven, a failed
-request returns the error text in the JSON body so it can be read from a
-browser.
+work is awaited before the reply goes out. A failed request returns the error
+text in the JSON body so it can be read from a browser.
 """
 
 from __future__ import annotations
@@ -29,6 +28,19 @@ _INDEX_TEXT = "ربات مدیریت گروه روبیکا زنده است. وض
 _STORE: storage.D1Store | None = None
 
 
+def _plain(value: object) -> str:
+    """A JS value from `env` as a Python str.
+
+    A secret reaches Python as a proxy object, not as a plain str, so a
+    `isinstance` check drops it and the token reads as empty.
+    """
+    if value is None:
+        return ""
+    if isinstance(value, str):
+        return value
+    return str(value)
+
+
 async def _transport(url: str, body: dict) -> tuple[int, str]:
     response = await fetch(
         url,
@@ -41,7 +53,12 @@ async def _transport(url: str, body: dict) -> tuple[int, str]:
 
 def _var(env: object, name: str) -> str:
     value = getattr(env, name, None)
-    return value if isinstance(value, str) else ""
+    if value is None:
+        try:
+            value = env[name]  # type: ignore[index]
+        except Exception:  # noqa: BLE001
+            return ""
+    return _plain(value)
 
 
 def _err(exc: BaseException) -> str:
@@ -63,10 +80,12 @@ class Default(WorkerEntrypoint):
         url = str(getattr(request, "url", ""))
         path = urlsplit(url).path.rstrip("/") or "/"
         if path == "/health":
+            raw = getattr(self.env, "BOT_TOKEN", None)
             report: dict[str, object] = {
                 "status": "ok",
                 "service": "rubika-group-bot",
-                "token": bool(_var(self.env, "BOT_TOKEN")),
+                "token_len": len(_var(self.env, "BOT_TOKEN")),
+                "token_kind": type(raw).__name__ if raw is not None else "missing",
             }
             store = self._store()
             try:
