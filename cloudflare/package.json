@@ -1,0 +1,11 @@
+{
+  "name": "rubika-group-bot-worker",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs"
+  },
+  "devDependencies": {
+    "wrangler": "^4.0.0"
+  }
+}
