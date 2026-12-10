@@ -3,12 +3,13 @@
 Routes:
     POST /webhook         Rubika ReceiveUpdate
     POST /webhook/inline  Rubika ReceiveInlineMessage
-    GET  /health          small JSON, also registers the webhook
+    GET  /health          small JSON with a database probe
     GET  /                 short text for a human
 
-The work is awaited before the reply goes out: `ctx.waitUntil` with a Python
-coroutine does nothing in the Workers runtime, so background work silently
-never ran and the bot never answered.
+`ctx.waitUntil` does nothing with a Python coroutine in this runtime, so the
+work is awaited before the reply goes out. Until the bot is proven, a failed
+request returns the error text in the JSON body so it can be read from a
+browser.
 """
 
 from __future__ import annotations
@@ -43,6 +44,10 @@ def _var(env: object, name: str) -> str:
     return value if isinstance(value, str) else ""
 
 
+def _err(exc: BaseException) -> str:
+    return f"{type(exc).__name__}: {exc}"[:500]
+
+
 class Default(WorkerEntrypoint):
     def _store(self) -> storage.D1Store:
         # One store per Worker instance, so the schema is created only once.
@@ -58,13 +63,25 @@ class Default(WorkerEntrypoint):
         url = str(getattr(request, "url", ""))
         path = urlsplit(url).path.rstrip("/") or "/"
         if path == "/health":
+            report: dict[str, object] = {
+                "status": "ok",
+                "service": "rubika-group-bot",
+                "token": bool(_var(self.env, "BOT_TOKEN")),
+            }
+            store = self._store()
+            try:
+                await store.ensure_schema()
+                await store.meta_get("health_probe")
+                report["db"] = "ok"
+            except Exception as exc:  # noqa: BLE001 - report, never crash
+                report["db"] = _err(exc)
             try:
                 await worker.register_only(
-                    self._store(), self._api(), url, override=_var(self.env, "WEBHOOK_URL")
+                    store, self._api(), url, override=_var(self.env, "WEBHOOK_URL")
                 )
-            except Exception:  # noqa: BLE001 - health must always answer
-                log.exception("webhook registration failed")
-            return Response.json({"status": "ok", "service": "rubika-group-bot"})
+            except Exception as exc:  # noqa: BLE001
+                report["webhook"] = _err(exc)
+            return Response.json(report)
         if path in ("/webhook", "/webhook/inline"):
             return await self._webhook(request, url, path)
         return Response(_INDEX_TEXT)
@@ -79,6 +96,7 @@ class Default(WorkerEntrypoint):
         api = self._api()
         override = _var(self.env, "WEBHOOK_URL")
         owners = _var(self.env, "OWNER_ID")
+        reply: dict[str, object] = {"status": "OK"}
         try:
             if path == "/webhook/inline":
                 await worker.handle_inline(
@@ -88,9 +106,10 @@ class Default(WorkerEntrypoint):
                 await worker.handle_webhook(
                     store, api, token, body, url, override=override, owner_ids=owners
                 )
-        except Exception:  # noqa: BLE001 - Rubika must always get its 200
+        except Exception as exc:  # noqa: BLE001 - Rubika must always get its 200
             log.exception("webhook work failed")
-        return Response.json({"status": "OK"})
+            reply["error"] = _err(exc)
+        return Response.json(reply)
 
     async def scheduled(self, controller: object, env: object, ctx: object) -> None:
         try:
