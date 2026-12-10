@@ -21,8 +21,7 @@ compatibility_flags = ["python_workers", "disable_python_external_sdk"]
 [[d1_databases]]
 binding = "DB"
 database_name = "rubika-bot"
-# Paste the id that `wrangler d1 create rubika-bot` prints.
-database_id = "REPLACE_WITH_YOUR_DATABASE_ID"
+database_id = "726cec7e-e3a6-4555-aea9-622778a8b880"
 
 # Clears expired mutes (the official API has no mute, so mute = temporary ban).
 [triggers]
