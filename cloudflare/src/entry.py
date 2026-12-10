@@ -16,15 +16,14 @@ import json
 import logging
 from urllib.parse import urlsplit
 
-from workers import Response, WorkerEntrypoint, fetch
-
 import rubika_api
 import storage
 import worker
+from workers import Response, WorkerEntrypoint, fetch
 
 log = logging.getLogger(__name__)
 
-_INDEX_TEXT = "\u0631\u0628\u0627\u062a \u0645\u062f\u06cc\u0631\u06cc\u062a \u06af\u0631\u0648\u0647 \u0631\u0648\u0628\u06cc\u06a9\u0627 \u0632\u0646\u062f\u0647 \u0627\u0633\u062a. \u0648\u0636\u0639\u06cc\u062a: /health"
+_INDEX_TEXT = "ربات مدیریت گروه روبیکا زنده است. وضعیت: /health"
 _STORE: storage.D1Store | None = None
 
 
