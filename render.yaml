@@ -1,0 +1,19 @@
+services:
+  - type: web
+    name: rubika-group-manager
+    runtime: docker
+    dockerfilePath: ./Dockerfile
+    plan: free
+    healthCheckPath: /health
+    autoDeploy: true
+    envVars:
+      - key: BOT_TOKEN
+        sync: false
+      - key: WEBHOOK_URL
+        sync: false
+      - key: DB_PATH
+        value: /data/bot.db
+      - key: LOG_LEVEL
+        value: INFO
+      - key: SEND_RATE
+        value: "20"
